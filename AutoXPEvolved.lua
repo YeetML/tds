@@ -9,12 +9,12 @@ local token = (g.YeetML_XPToken or 0) + 1
 g.YeetML_XPToken = token
 local function running() return g.YeetML_XPToken == token end
 
--- in the lobby: equip and queue. Run it again once the match loads.
 if g.GameState == "LOBBY" then
-    TDS:Loadout(unpack(TOWERS))
     TDS:Mode("Hardcore")
     return
 end
+
+TDS:Loadout(unpack(TOWERS))
 
 local state = RS:WaitForChild("StateReplicators"):WaitForChild("GameStateReplicator")
 local function isOver() return state:GetAttribute("GameOver") == true end
