@@ -16,16 +16,18 @@ end
 
 local state = RS:WaitForChild("StateReplicators"):WaitForChild("GameStateReplicator")
 local function isOver() return state:GetAttribute("GameOver") == true end
-local function isStarted() return state:GetAttribute("GameStarted") == true end
+local function inIntermission()
+    return state:GetAttribute("Intermission") == true or state:GetAttribute("VotingForMap") == true
+end
 
 print("[AutoXPEvolved] Started")
 
 local function prepareRound()
-    -- Equip starting loadout BEFORE readying up
-    if not isStarted() and not isOver() then
+    -- Equip starting loadout BEFORE readying up on the map vote screen
+    if inIntermission() and not isOver() then
         TDS:Loadout(unpack(TOWERS))
-        task.spawn(function() TDS:GameInfo("Wretched Front", {}) end) -- map vote + ready up
-        while running() and not isOver() and not isStarted() do
+        task.spawn(function() TDS:GameInfo("Wretched Front", {}) end) -- map vote + lobby ready
+        while running() and not isOver() and inIntermission() do
             task.wait(0.25)
         end
     end
@@ -50,6 +52,7 @@ local function playRound()
     TDS:Loadout("EvolvedMechaBase", "Gatling Gun", "EvolvedEnforcer", "EvolvedKingpin", "EvolvedJuggernaut")
     task.wait(1)
     TDS:Ready()
+
     -- [ Wave 1 ]
     TDS:Upg(1)
 
