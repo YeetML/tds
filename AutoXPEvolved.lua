@@ -48,7 +48,8 @@ local function playRound()
     TDS:Place("EvolvedOperator", -3.621048927307129, 0.9720020294189453, -31.85306739807129)
 
     TDS:Loadout("EvolvedMechaBase", "Gatling Gun", "EvolvedEnforcer", "EvolvedKingpin", "EvolvedJuggernaut")
-
+    task.wait(1)
+    TDS:Ready()
     -- [ Wave 1 ]
     TDS:Upg(1)
 
