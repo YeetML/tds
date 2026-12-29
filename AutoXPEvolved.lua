@@ -1,8 +1,12 @@
 local TDS = shared.TDSTable or error("TDS not found")
 local g = getgenv()
 local RS = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
 
 local TOWERS = {"EvolvedMechaBase", "EvolvedOperator", "EvolvedEnforcer", "EvolvedKingpin", "Pyromancer"}
+local TOWERS_2 = {"EvolvedMechaBase", "Gatling Gun", "EvolvedEnforcer", "EvolvedKingpin", "EvolvedJuggernaut"}
 
 -- running this again (or changing the token) stops the old loop
 local token = (g.YeetML_XPToken or 0) + 1
@@ -16,14 +20,77 @@ end
 
 local state = RS:WaitForChild("StateReplicators"):WaitForChild("GameStateReplicator")
 local function isOver() return state:GetAttribute("GameOver") == true end
+local function isStarted() return state:GetAttribute("GameStarted") == true end
 local function inIntermission()
     return state:GetAttribute("Intermission") == true or state:GetAttribute("VotingForMap") == true
+end
+
+local function getEquippedTowers()
+    local sr = RS:FindFirstChild("StateReplicators")
+    if not sr then return {} end
+    for _, folder in ipairs(sr:GetChildren()) do
+        if folder.Name == "PlayerReplicator" and folder:GetAttribute("UserId") == LocalPlayer.UserId then
+            local raw = folder:GetAttribute("EquippedTowers")
+            if type(raw) == "string" then
+                local clean = raw:match("%[.*%]")
+                if clean then
+                    local ok, decoded = pcall(HttpService.JSONDecode, HttpService, clean)
+                    if ok and type(decoded) == "table" then
+                        return decoded
+                    end
+                end
+            end
+        end
+    end
+    return {}
+end
+
+local function ensureLoadout(target)
+    local remote = RS:WaitForChild("RemoteEvent")
+    local wanted = {}
+    for _, name in ipairs(target) do wanted[name] = true end
+
+    while running() and not isOver() and not isStarted() do
+        local current = getEquippedTowers()
+        local have = {}
+        local toUnequip = {}
+
+        for _, name in ipairs(current) do
+            if name ~= "None" then
+                have[name] = true
+                if not wanted[name] then
+                    table.insert(toUnequip, name)
+                end
+            end
+        end
+
+        local toEquip = {}
+        for _, name in ipairs(target) do
+            if not have[name] then
+                table.insert(toEquip, name)
+            end
+        end
+
+        if #toUnequip == 0 and #toEquip == 0 then
+            return true
+        end
+
+        for _, name in ipairs(toUnequip) do
+            pcall(function() remote:FireServer("Inventory", "Unequip", "Tower", name) end)
+            task.wait(0.25)
+        end
+        for _, name in ipairs(toEquip) do
+            pcall(function() remote:FireServer("Inventory", "Equip", "Tower", name) end)
+            task.wait(0.25)
+        end
+        task.wait(0.35)
+    end
+    return false
 end
 
 print("[AutoXPEvolved] Started")
 
 local function prepareRound()
-    -- Only needed if currently on the map-vote / intermission screen
     if inIntermission() and not isOver() then
         task.spawn(function() TDS:GameInfo("Wretched Front", {}) end)
         while running() and not isOver() and inIntermission() do
@@ -36,11 +103,11 @@ local function playRound()
     TDS:ResetAllStates()
     TDS:RemoveIndex()
 
-    local player = game:GetService("Players").LocalPlayer
+    local player = LocalPlayer
     player.PlayerGui:WaitForChild("ReactUniversalHotbar")
 
-    -- Always equip starting loadout BEFORE readying up
-    TDS:Loadout(unpack(TOWERS))
+    -- Equip starting loadout and verify before placing
+    ensureLoadout(TOWERS)
 
     if g.AutoXPEvolvedTimescale then -- costs 1 ticket per match
         task.wait(2)
@@ -53,8 +120,8 @@ local function playRound()
     TDS:Place("Pyromancer", -6.397292137145996, 0.9560042023658752, -31.795866012573242)
     TDS:Place("EvolvedOperator", -3.621048927307129, 0.9720020294189453, -31.85306739807129)
 
-    TDS:Loadout("EvolvedMechaBase", "Gatling Gun", "EvolvedEnforcer", "EvolvedKingpin", "EvolvedJuggernaut")
-    task.wait(1)
+    -- Swap to second loadout and verify BEFORE readying up
+    ensureLoadout(TOWERS_2)
     TDS:Ready()
 
     -- [ Wave 1 ]
