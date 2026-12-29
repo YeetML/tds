@@ -23,10 +23,9 @@ end
 print("[AutoXPEvolved] Started")
 
 local function prepareRound()
-    -- Equip starting loadout BEFORE readying up on the map vote screen
+    -- Only needed if currently on the map-vote / intermission screen
     if inIntermission() and not isOver() then
-        TDS:Loadout(unpack(TOWERS))
-        task.spawn(function() TDS:GameInfo("Wretched Front", {}) end) -- map vote + lobby ready
+        task.spawn(function() TDS:GameInfo("Wretched Front", {}) end)
         while running() and not isOver() and inIntermission() do
             task.wait(0.25)
         end
@@ -35,8 +34,13 @@ end
 
 local function playRound()
     TDS:ResetAllStates()
+    TDS:RemoveIndex()
+
     local player = game:GetService("Players").LocalPlayer
     player.PlayerGui:WaitForChild("ReactUniversalHotbar")
+
+    -- Always equip starting loadout BEFORE readying up
+    TDS:Loadout(unpack(TOWERS))
 
     if g.AutoXPEvolvedTimescale then -- costs 1 ticket per match
         task.wait(2)
