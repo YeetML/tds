@@ -14,21 +14,28 @@ if g.GameState == "LOBBY" then
     return
 end
 
-TDS:Loadout(unpack(TOWERS))
-
 local state = RS:WaitForChild("StateReplicators"):WaitForChild("GameStateReplicator")
 local function isOver() return state:GetAttribute("GameOver") == true end
+local function isStarted() return state:GetAttribute("GameStarted") == true end
 
-if not isOver() then
-    task.spawn(function() TDS:GameInfo("Wretched Front", {}) end) -- map vote screen
-end
 print("[AutoXPEvolved] Started")
+
+local function prepareRound()
+    -- Equip starting loadout BEFORE readying up
+    if not isStarted() and not isOver() then
+        TDS:Loadout(unpack(TOWERS))
+        task.spawn(function() TDS:GameInfo("Wretched Front", {}) end) -- map vote + ready up
+        while running() and not isOver() and not isStarted() do
+            task.wait(0.25)
+        end
+    end
+end
 
 local function playRound()
     TDS:ResetAllStates()
     local player = game:GetService("Players").LocalPlayer
     player.PlayerGui:WaitForChild("ReactUniversalHotbar")
-    
+
     if g.AutoXPEvolvedTimescale then -- costs 1 ticket per match
         task.wait(2)
         TDS:UnlockTimeScale()
@@ -100,9 +107,14 @@ while running() do
     end
     if not running() then break end
 
-    round += 1
-    print("[AutoXPEvolved] Round " .. round .. " started")
-    local thread = task.spawn(playRound)
-    while running() and not isOver() do task.wait(1) end
-    pcall(task.cancel, thread) -- stops a Place that is still waiting for cash
+    prepareRound()
+    if not running() then break end
+
+    if not isOver() then
+        round += 1
+        print("[AutoXPEvolved] Round " .. round .. " started")
+        local thread = task.spawn(playRound)
+        while running() and not isOver() do task.wait(1) end
+        pcall(task.cancel, thread) -- stops a Place that is still waiting for cash
+    end
 end
